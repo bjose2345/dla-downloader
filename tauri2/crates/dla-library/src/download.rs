@@ -31,7 +31,7 @@ const RESERVED_NAMES: [&str; 22] = [
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DownloadJob {
-    /// Archive path, such as `/dlsite/2013-01/RJ108375__x.zip`.
+    /// Archive path, such as `/dlsite/2013-01/RJ000111__x.zip`.
     pub remote_path: String,
     pub directory: PathBuf,
     /// The local file name, already safe on Linux and Windows.
@@ -588,7 +588,7 @@ mod tests {
 
     #[test]
     fn local_names_are_safe_on_both_systems() {
-        assert_eq!(local_name("RJ108375__作品.zip"), "RJ108375__作品.zip");
+        assert_eq!(local_name("RJ000111__作品.zip"), "RJ000111__作品.zip");
         assert_eq!(local_name("a/b\\c:d?.zip"), "a_b_c_d_.zip");
         assert_eq!(local_name("con.txt"), "_con.txt");
         assert_eq!(local_name("  name. . "), "name");

@@ -446,12 +446,12 @@ fn options() -> DownloadOptions {
 }
 
 fn work(archive: &FakeArchive, data: &[u8]) -> (tempfile::TempDir, DownloadJob) {
-    archive.put("2013-01", "t1", "RJ108375__作品.zip", data);
+    archive.put("2013-01", "t1", "RJ000111__作品.zip", data);
     let directory = tempfile::tempdir().unwrap();
     let job = DownloadJob::new(
-        "/dlsite/2013-01/RJ108375__作品.zip",
+        "/dlsite/2013-01/RJ000111__作品.zip",
         directory.path(),
-        "RJ108375__作品.zip",
+        "RJ000111__作品.zip",
         data.len() as u64,
         Some(hex::encode(Sha256::digest(data))),
     );
@@ -462,14 +462,14 @@ fn work(archive: &FakeArchive, data: &[u8]) -> (tempfile::TempDir, DownloadJob) 
 fn downloads_verify_and_never_replace_existing_files() {
     let archive = FakeArchive::default();
     let (directory, job) = work(&archive, b"0123456789abcdef!");
-    let existing = directory.path().join("RJ108375__作品.zip");
+    let existing = directory.path().join("RJ000111__作品.zip");
     fs::write(&existing, b"keep me").unwrap();
     archive.state.lock().unwrap().drop_next = 2;
 
     let sink = Recorder::default();
     let done = download(&archive, &job, &options(), &PauseSignal::default(), &sink).unwrap();
     assert!(done.verified);
-    assert_eq!(done.path, directory.path().join("RJ108375__作品 (1).zip"));
+    assert_eq!(done.path, directory.path().join("RJ000111__作品 (1).zip"));
     assert_eq!(fs::read(&done.path).unwrap(), b"0123456789abcdef!");
     assert_eq!(fs::read(&existing).unwrap(), b"keep me");
     assert!(!job.part_path().exists());
@@ -532,7 +532,7 @@ fn a_part_without_a_recorded_version_is_not_trusted() {
 fn a_changed_archive_copy_restarts_then_fails_verification() {
     let archive = FakeArchive::default();
     let (directory, job) = work(&archive, b"0123456789abcdef");
-    archive.state.lock().unwrap().change_after = Some(("RJ108375__作品.zip".into(), 1));
+    archive.state.lock().unwrap().change_after = Some(("RJ000111__作品.zip".into(), 1));
     let sink = Recorder::default();
     // The manifest still describes the old bytes, so the new copy is refused.
     assert_eq!(
@@ -623,7 +623,7 @@ fn compared(sink: &Recorder) -> bool {
 fn a_verified_copy_in_the_folder_is_found_and_remembered() {
     let archive = FakeArchive::default();
     let (directory, job) = work(&archive, b"0123456789abcdef!");
-    let copy = directory.path().join("RJ108375__作品.zip");
+    let copy = directory.path().join("RJ000111__作品.zip");
     fs::write(&copy, b"0123456789abcdef!").unwrap();
     let known = Known::default();
 
@@ -648,7 +648,7 @@ fn a_verified_copy_in_the_folder_is_found_and_remembered() {
 fn a_different_file_of_the_same_size_is_not_taken_for_the_download() {
     let archive = FakeArchive::default();
     let (directory, job) = work(&archive, b"0123456789abcdef!");
-    let other = directory.path().join("RJ108375__作品.zip");
+    let other = directory.path().join("RJ000111__作品.zip");
     fs::write(&other, b"0123456789ABCDEF!").unwrap();
     let known = Known::default();
     let pause = PauseSignal::default();
@@ -664,7 +664,7 @@ fn a_different_file_of_the_same_size_is_not_taken_for_the_download() {
 
     // The download goes beside it; that copy is found next time.
     let done = download(&archive, &job, &options(), &pause, &Recorder::default()).unwrap();
-    assert_eq!(done.path, directory.path().join("RJ108375__作品 (1).zip"));
+    assert_eq!(done.path, directory.path().join("RJ000111__作品 (1).zip"));
     known.put(&done.path, KnownFile::of(&done.path, &done.sha256).unwrap());
     let sink = Recorder::default();
     assert_eq!(
@@ -712,7 +712,7 @@ fn a_part_saved_beside_another_copy_keeps_its_part_name_and_is_found_again() {
 fn a_changed_copy_is_read_again() {
     let archive = FakeArchive::default();
     let (directory, job) = work(&archive, b"0123456789abcdef!");
-    let copy = directory.path().join("RJ108375__作品.zip");
+    let copy = directory.path().join("RJ000111__作品.zip");
     fs::write(&copy, b"0123456789abcdef!").unwrap();
     let known = Known::default();
     let pause = PauseSignal::default();
@@ -737,7 +737,7 @@ fn only_files_with_a_catalog_hash_and_the_right_size_are_recognised() {
     let archive = FakeArchive::default();
     let (directory, mut job) = work(&archive, b"0123456789abcdef!");
     fs::write(
-        directory.path().join("RJ108375__作品.zip"),
+        directory.path().join("RJ000111__作品.zip"),
         b"0123456789abcdef",
     )
     .unwrap();
@@ -748,7 +748,7 @@ fn only_files_with_a_catalog_hash_and_the_right_size_are_recognised() {
     assert!(!compared(&sink), "a wrong size is never read");
 
     fs::write(
-        directory.path().join("RJ108375__作品.zip"),
+        directory.path().join("RJ000111__作品.zip"),
         b"0123456789abcdef!",
     )
     .unwrap();
@@ -765,7 +765,7 @@ fn checking_a_copy_can_be_paused() {
     let archive = FakeArchive::default();
     let (directory, job) = work(&archive, b"0123456789abcdef!");
     fs::write(
-        directory.path().join("RJ108375__作品.zip"),
+        directory.path().join("RJ000111__作品.zip"),
         b"0123456789abcdef!",
     )
     .unwrap();

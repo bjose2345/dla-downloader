@@ -21,8 +21,8 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
-  NODE_VERSION: 26.7.0
-  TAURI_CLI_VERSION: 2.11.4
+  NODE_VERSION: 26.15.0
+  TAURI_CLI_VERSION: 2.13.1
 
 jobs:
   sidecars:
@@ -43,7 +43,7 @@ jobs:
           tar -C tauri2/src-tauri -cf sidecars.tar binaries
 
       - name: Share the sidecar with the other jobs
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-sidecars
           path: sidecars.tar
@@ -71,7 +71,7 @@ jobs:
             libssl-dev libayatana-appindicator3-dev librsvg2-dev pkg-config
 
       - name: Download the pinned sidecar
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: desktop-sidecars
 
@@ -79,7 +79,7 @@ jobs:
         run: tar -C tauri2/src-tauri -xf sidecars.tar && rm sidecars.tar
 
       - name: Set up Node.js
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
 
@@ -98,7 +98,7 @@ jobs:
           python3 ../tools/i18n.py check
 
       - name: Cache Rust dependencies
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: tauri2 -> target
 
@@ -145,7 +145,7 @@ jobs:
             libfuse2 xdg-utils
 
       - name: Download the pinned sidecar
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: desktop-sidecars
 
@@ -171,7 +171,7 @@ jobs:
           fi
 
       - name: Set up Node.js
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
 
@@ -183,7 +183,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Cache Rust dependencies and tools
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: tauri2 -> target
 
@@ -199,7 +199,7 @@ jobs:
         run: cargo tauri build --ci --bundles ${{ matrix.bundles }}
 
       - name: Upload the installer
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.artifact-name }}
           path: ${{ matrix.artifact-paths }}
@@ -222,7 +222,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
 
@@ -236,7 +236,7 @@ jobs:
           fi
 
       - name: Download the installers
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: dla-downloader-*
           path: downloaded-assets
@@ -282,7 +282,7 @@ jobs:
             "$GITHUB_SHA"
 
       - name: Preserve finalized assets for R2 publication
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dla-downloader-r2-release
           path: |
@@ -358,7 +358,7 @@ jobs:
           persist-credentials: false
 
       - name: Download finalized release assets
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dla-downloader-r2-release
           path: r2-publication

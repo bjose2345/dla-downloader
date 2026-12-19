@@ -1,7 +1,9 @@
 /* One file per part of the app. The order matters: later files win ties. */
 @import "./base.css";
+@import "./progress.css";
 @import "./controls.css";
 @import "./shell.css";
 @import "./welcome.css";
 @import "./settings.css";
+@import "./password-input.css";
 @import "./library.css";

@@ -15,9 +15,8 @@ use std::{
 
 use dla_app_update::{Check, Release, UpdateError};
 use dla_library::{DownloadActivity, DownloadError, DownloadOptions, DownloadSink};
-use dla_remote::{ArchiveClient, Credentials, Endpoint, PauseSignal};
+use dla_remote::{ArchiveClient, PauseSignal, RemoteError, RemoteErrorKind};
 use serde::{Deserialize, Serialize};
-use zeroize::Zeroizing;
 
 use crate::system::{unix_seconds, write_private};
 
@@ -131,7 +130,7 @@ struct Inner {
 }
 
 pub struct AppUpdater {
-    endpoint: Endpoint,
+    client: Arc<ArchiveClient>,
     directory: Option<PathBuf>,
     key: Option<&'static str>,
     target: Option<&'static str>,
@@ -147,7 +146,7 @@ impl AppUpdater {
     /// one; `current` is this app's version, and `app_image` the running
     /// AppImage on Linux.
     pub fn new(
-        endpoint: Endpoint,
+        client: Arc<ArchiveClient>,
         data_dir: Option<PathBuf>,
         current: String,
         key: Option<&'static str>,
@@ -177,7 +176,7 @@ impl AppUpdater {
             }
         }
         Self {
-            endpoint,
+            client,
             directory,
             key,
             target: dla_app_update::target(),
@@ -256,17 +255,13 @@ impl AppUpdater {
         self.lock().saved.required
     }
 
-    /// Called after the upload side verified the account's password.
-    pub fn sign_in(self: &Arc<Self>, username: String, password: Zeroizing<String>) {
+    /// Called once the session signed the shared client in.
+    pub fn sign_in(self: &Arc<Self>) {
         if !self.enabled() {
             return;
         }
-        let Ok(client) = ArchiveClient::new(&self.endpoint, Credentials { username, password })
-        else {
-            return;
-        };
         let mut inner = self.lock();
-        inner.client = Some(Arc::new(client));
+        inner.client = Some(Arc::clone(&self.client));
         let recent = inner
             .saved
             .last_checked
@@ -345,6 +340,8 @@ impl AppUpdater {
                 inner.saved.required = required;
                 inner.saved.release = release;
             }
+            // Asked again after the next sign-in.
+            Err(UpdateError::Remote(error)) if waits_for_sign_in(&error) => {}
             Err(error) => {
                 inner.not_before = now + RETRY_AFTER;
                 inner.problem = Some(problem(&error));
@@ -404,6 +401,8 @@ impl AppUpdater {
                 inner.problem = None;
             }
             Ok(_) | Err(UpdateError::Download(DownloadError::Paused)) => {}
+            Err(UpdateError::Download(DownloadError::Remote(error)))
+                if waits_for_sign_in(&error) => {}
             Err(error) => {
                 inner.not_before = unix_seconds() + RETRY_AFTER;
                 inner.problem = Some(problem(&error));
@@ -532,6 +531,13 @@ pub struct Installer {
     /// On Linux, the AppImage to replace with it; Windows runs the installer.
     #[cfg_attr(target_os = "windows", allow(dead_code))]
     pub app_image: Option<PathBuf>,
+}
+
+fn waits_for_sign_in(error: &RemoteError) -> bool {
+    matches!(
+        error.kind,
+        RemoteErrorKind::SignInEnded | RemoteErrorKind::SignedOut
+    )
 }
 
 fn problem(error: &UpdateError) -> AppUpdateProblem {

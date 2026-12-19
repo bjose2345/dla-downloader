@@ -4,17 +4,23 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { connectionText, signInText } from "../shared/copy";
 import { usePresentation } from "../preferences/PresentationProvider";
-import type { AppInfo, ConnectionView, Notice } from "../backend/types";
+import type { AppInfo, ConnectionView, Notice, StartingView } from "../backend/types";
 import { ForgotPassword } from "./ForgotPassword";
 import { HeaderTools } from "./HeaderTools";
 import { Logo } from "../shared/Logo";
 import { Typewriter } from "./Typewriter";
+import { PasswordInput } from "../shared/PasswordInput";
 
 interface Props {
   info: AppInfo;
   connection: ConnectionView | null;
   notice: Notice | null;
-  onSignIn: (username: string, password: string) => Promise<unknown>;
+  /** Set while the sign-in kept on this computer is being used. */
+  starting: StartingView | null;
+  /** "Stay signed in for 2 weeks" can be offered. */
+  canStaySignedIn: boolean;
+  onSignIn: (username: string, password: string, staySignedIn: boolean) => Promise<unknown>;
+  onTryAgain: () => void;
   onOpenSettings: () => void;
   updateReady: boolean;
 }
@@ -22,12 +28,15 @@ interface Props {
 // These point at what was typed, so the fields are marked too.
 const CREDENTIAL_PROBLEMS = new Set(["sign_in_rejected", "self_test_account_only"]);
 
-export function WelcomeScreen({ info, connection, notice, onSignIn, onOpenSettings, updateReady }: Props) {
+export function WelcomeScreen({ info, connection, notice, starting, canStaySignedIn, onSignIn, onTryAgain, onOpenSettings, updateReady }: Props) {
   const { t } = usePresentation();
   // Empty unless the user chose "Remember my username" in Settings.
   const [username, setUsername] = useState(info.lastAccount ?? "");
   const [password, setPassword] = useState("");
+  const [staySignedIn, setStaySignedIn] = useState(false);
   const [pending, setPending] = useState(false);
+  // "Use your password" brings the form while the kept sign-in is tried.
+  const [usePassword, setUsePassword] = useState(false);
   // "Forgot password?" swaps the form for the recovery steps.
   const [recovering, setRecovering] = useState(false);
   // The last problem stays until the user edits a field.
@@ -42,7 +51,8 @@ export function WelcomeScreen({ info, connection, notice, onSignIn, onOpenSettin
   const link = connectionText(t, connection?.archive ?? null);
 
   useEffect(() => {
-    if (!notice || !fields.current) return;
+    // An ended sign-in is news, not a reaction to what was typed.
+    if (!notice || notice.code === "sign_in_ended" || !fields.current) return;
     void animate(fields.current, { x: [0, -10, 9, -6, 4, 0] }, { duration: 0.42 });
     passwordInput.current?.focus();
   }, [notice, animate, fields]);
@@ -58,7 +68,7 @@ export function WelcomeScreen({ info, connection, notice, onSignIn, onOpenSettin
     if (!password) return passwordInput.current?.focus();
     setPending(true);
     try {
-      await onSignIn(username.trim(), password);
+      await onSignIn(username.trim(), password, canStaySignedIn && staySignedIn);
     } finally {
       setPassword("");
       setPending(false);
@@ -95,7 +105,9 @@ export function WelcomeScreen({ info, connection, notice, onSignIn, onOpenSettin
         {/* The recovery steps need the room. */}
         {!recovering && <Typewriter />}
 
-        {recovering ? (
+        {starting && !usePassword && !recovering ? (
+          <KeptSignIn starting={starting} onTryAgain={onTryAgain} onUsePassword={() => setUsePassword(true)} />
+        ) : recovering ? (
           <ForgotPassword
             initialUsername={username.trim()}
             onClose={(name) => {
@@ -133,10 +145,9 @@ export function WelcomeScreen({ info, connection, notice, onSignIn, onOpenSettin
               <label className="sr-only" htmlFor="password">
                 {t("welcome.password")}
               </label>
-              <input
+              <PasswordInput
                 id="password"
                 ref={passwordInput}
-                type="password"
                 autoComplete="off"
                 maxLength={200}
                 placeholder={t("welcome.password")}
@@ -159,9 +170,17 @@ export function WelcomeScreen({ info, connection, notice, onSignIn, onOpenSettin
               </motion.button>
             </div>
           </div>
-          <button type="button" className="text-button compact forgot-link" disabled={pending} onClick={() => setRecovering(true)}>
-            {t("forgot.link")}
-          </button>
+          <div className="welcome-options">
+            {canStaySignedIn && (
+              <label className="stay-signed-in">
+                <input type="checkbox" checked={staySignedIn} disabled={pending} onChange={(event) => setStaySignedIn(event.target.checked)} />
+                <span>{t("welcome.staySignedIn")}</span>
+              </label>
+            )}
+            <button type="button" className="text-button compact forgot-link" disabled={pending} onClick={() => setRecovering(true)}>
+              {t("forgot.link")}
+            </button>
+          </div>
 
           <AnimatePresence>
             {problem && (
@@ -184,6 +203,43 @@ export function WelcomeScreen({ info, connection, notice, onSignIn, onOpenSettin
         )}
       </motion.main>
 
+    </div>
+  );
+}
+
+/**
+ * Where the form goes while the sign-in kept on this computer is used: a
+ * quiet line, never the form first. While DLA can't be reached or refuses the
+ * account for now it says so, and the app keeps trying on its schedule.
+ */
+export function KeptSignIn({ starting, onTryAgain, onUsePassword }: { starting: StartingView; onTryAgain: () => void; onUsePassword: () => void }) {
+  const { t } = usePresentation();
+  const reading = starting === "reading";
+  const waiting = starting === "unreachable" || starting === "refused";
+  // The password store usually answers at once. While it is read, these
+  // lines stay hidden for the first second (welcome.css), so the screen
+  // does not flicker; a store that hangs still leaves the password to use.
+  return (
+    <div className={reading ? "kept-sign-in kept-reading" : "kept-sign-in"} aria-live="polite" aria-busy={reading || undefined}>
+      {waiting ? (
+        <>
+          <p className="kept-problem" role="alert">
+            <CircleAlert size={16} aria-hidden="true" />
+            {starting === "refused" ? t("notice.account_refused") : t("signIn.unreachable")}
+          </p>
+          <button type="button" className="secondary compact" onClick={onTryAgain}>
+            {t("welcome.tryAgain")}
+          </button>
+        </>
+      ) : (
+        <p className="kept-status" role="status">
+          <span className="spinner" aria-hidden="true" />
+          {t("welcome.signingIn")}
+        </p>
+      )}
+      <button type="button" className="text-button compact" onClick={onUsePassword}>
+        {t("welcome.usePassword")}
+      </button>
     </div>
   );
 }

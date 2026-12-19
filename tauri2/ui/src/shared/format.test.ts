@@ -13,6 +13,8 @@ const t = inLocale("en-US");
 
 const noticeCodes: NoticeCode[] = [
   "sign_in_rejected",
+  "sign_in_ended",
+  "account_refused",
   "too_many_attempts",
   "self_test_account_only",
   "unreachable",
@@ -61,7 +63,7 @@ describe("copy", () => {
     for (const locale of localeIds) {
       const tr = inLocale(locale);
       for (const code of noticeCodes) {
-        const text = noticeText(tr, { code, detail: "RJ108375.zip" });
+        const text = noticeText(tr, { code, detail: "RJ000111.zip" });
         expect(text.length, `${locale} ${code}`).toBeGreaterThan(5);
         expect(text).not.toContain("notice.");
         expect(text).not.toMatch(/\{\w+\}/);

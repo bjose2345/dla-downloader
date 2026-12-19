@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
 import { downloadStatusText, libraryNoticeText } from "../shared/copy";
+import { percentOf, ProgressBar, type ProgressBarState } from "../shared/ProgressBar";
 import { remainingLabel, sizeLabel } from "../shared/format";
 import { gateway } from "../backend/gateway";
 import { downloadGroups, summaryText } from "./library";
@@ -13,6 +14,14 @@ interface Props {
   view: LibraryView;
   run: (command: Promise<LibraryView>) => void;
 }
+
+const barStates: Record<DownloadState, ProgressBarState> = {
+  queued: "waiting",
+  running: "running",
+  paused: "paused",
+  failed: "failed",
+  done: "done",
+};
 
 export function DownloadsPanel({ view, run }: Props) {
   const { t, count } = usePresentation();
@@ -117,11 +126,11 @@ export function DownloadsPanel({ view, run }: Props) {
                       {parts > 1 ? ` · ${count("count.parts", parts)}` : ""} → {lead.directory}
                     </div>
                     {group.state !== "done" && (
-                      <progress
-                        max={Math.max(1, group.size)}
-                        value={group.received}
-                        aria-label={t("downloads.progressLabel", { name })}
-                        aria-valuetext={t("downloads.sizeOf", values)}
+                      <ProgressBar
+                        percent={percentOf(group.received, group.size)}
+                        state={barStates[group.state]}
+                        label={t("downloads.progressLabel", { name })}
+                        valueText={t("downloads.sizeOf", values)}
                       />
                     )}
                     {problem && group.state === "failed" && (

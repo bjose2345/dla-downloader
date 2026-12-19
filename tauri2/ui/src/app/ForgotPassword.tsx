@@ -6,6 +6,7 @@ import type { AccountProblem } from "../backend/types";
 import type { MessageKey } from "../i18n/catalogs";
 import { usePresentation } from "../preferences/PresentationProvider";
 import { MIN_PASSWORD_LENGTH, passwordFormProblem } from "./PasswordChange";
+import { PasswordInput } from "../shared/PasswordInput";
 
 // Problems with the new password are phrased as in the password form.
 const PASSWORD_RULES = new Set(["too_short", "too_long", "invalid", "mismatch", "rejected"]);
@@ -126,8 +127,7 @@ export function ForgotPassword({ initialUsername, onClose }: { initialUsername: 
               value={code}
               onChange={(event) => setCode(event.target.value)}
             />
-            <input
-              type="password"
+            <PasswordInput
               aria-label={t("password.new")}
               placeholder={t("password.new")}
               autoComplete="new-password"
@@ -136,8 +136,7 @@ export function ForgotPassword({ initialUsername, onClose }: { initialUsername: 
               value={next}
               onChange={(event) => setNext(event.target.value)}
             />
-            <input
-              type="password"
+            <PasswordInput
               aria-label={t("password.repeat")}
               placeholder={t("password.repeat")}
               autoComplete="new-password"

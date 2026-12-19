@@ -17,6 +17,7 @@ Available for **Windows** and **Linux**.
 - Resume interrupted downloads without starting again.
 - Check files you already have and skip matching ones automatically.
 - Verify every downloaded file against its checksum.
+- Stay signed in for 2 weeks, and sign out of all your devices at once.
 - Change your email or password, or reset a forgotten password, from the app.
 - Check for and install app updates.
 
@@ -63,7 +64,7 @@ It does not extract or install them automatically, so it's useful if you prefer 
 
 Sign in with the same DLA account you use on the site.
 
-Your password is **never stored on your computer**.
+Your password is **never stored on your computer**. If you choose "Stay signed in for 2 weeks", the app keeps a sign-in token in your system's password store (the Secret Service on Linux, Credential Manager on Windows) instead, and only there. "Sign out" removes it; "Sign out of all devices" ends it everywhere.
 
 The app only writes to its own settings folder and to the download folders you choose.
 

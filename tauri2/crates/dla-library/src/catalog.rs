@@ -444,11 +444,11 @@ mod tests {
     const MANIFEST: &str = r#"{
       "manifest_info": {"created_at": "2026-09-29"},
       "files": {
-        "RJ108375__a.zip": {"work_id": "RJ108375", "title": "Summer Rain Stories", "circle": "Circle Amaoto",
+        "RJ000111__a.zip": {"work_id": "RJ000111", "title": "Summer Rain Stories", "circle": "Circle Amaoto",
           "version": "1.0", "size": 3145728, "relative_path": "/2013-01",
           "hashes": {"crc": "1", "md5": "2", "sha1": "3", "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"}},
-        "RJ108376__b.zip": {"work_id": "RJ108376", "title": "星降る夜のささやき", "circle": "サークル星空", "size": 10},
-        "RJ01083750__c.zip": {"work_id": "RJ01083750", "title": null, "circle": "Circle Amaoto", "hashes": {"sha256": "not-a-hash"}}
+        "RJ000112__b.zip": {"work_id": "RJ000112", "title": "星降る夜のささやき", "circle": "サークル星空", "size": 10},
+        "RJ00001110__c.zip": {"work_id": "RJ00001110", "title": null, "circle": "Circle Amaoto", "hashes": {"sha256": "not-a-hash"}}
       }
     }"#;
 
@@ -463,14 +463,14 @@ mod tests {
     fn reads_dlminer_manifests_including_nulls() {
         let catalog = catalog();
         assert_eq!(catalog.len(), 3);
-        let entry = catalog.entry("2013-01", "RJ108375__a.zip").unwrap();
-        assert_eq!(entry.path, "/dlsite/2013-01/RJ108375__a.zip");
+        let entry = catalog.entry("2013-01", "RJ000111__a.zip").unwrap();
+        assert_eq!(entry.path, "/dlsite/2013-01/RJ000111__a.zip");
         assert_eq!(entry.size, 3_145_728);
         assert_eq!(
             entry.sha256.as_deref(),
             Some("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
         );
-        let untitled = catalog.entry("2013-01", "RJ01083750__c.zip").unwrap();
+        let untitled = catalog.entry("2013-01", "RJ00001110__c.zip").unwrap();
         assert_eq!(
             (untitled.title.as_str(), untitled.sha256.as_deref()),
             ("", None)
@@ -529,48 +529,48 @@ mod tests {
     fn an_exact_code_ranks_first_then_prefixes() {
         let catalog = catalog();
         let codes: Vec<_> = catalog
-            .search("rj108375", 10)
+            .search("rj000111", 10)
             .into_iter()
             .map(|entry| entry.work_id.as_str())
             .collect();
-        assert_eq!(codes, ["RJ108375"]);
+        assert_eq!(codes, ["RJ000111"]);
         let prefixed: Vec<_> = catalog
-            .search("RJ10837", 10)
+            .search("RJ00011", 10)
             .into_iter()
             .map(|entry| entry.work_id.as_str())
             .collect();
-        assert_eq!(prefixed, ["RJ108375", "RJ108376"]);
+        assert_eq!(prefixed, ["RJ000111", "RJ000112"]);
     }
 
     #[test]
     fn lists_a_works_copies_newest_first_with_their_dates() {
         let manifest = r#"{"files": {
-          "RJ01549336__a.zip": {"work_id": "RJ01549336", "creation_date": "2026-04-30", "updated_date": "", "version": "", "size": 1},
-          "RJ01549336__c.zip": {"work_id": "RJ01549336", "creation_date": "2026-04-30", "updated_date": "2026-10-03", "version": "1.19", "size": 3},
-          "RJ01549336__b.zip": {"work_id": "RJ01549336", "creation_date": "2026-04-30", "updated_date": "2026-05-08T00:00:00", "version": "1.044", "size": 2},
-          "RJ01549337__d.zip": {"work_id": "RJ01549337", "creation_date": "not a date", "size": 4}
+          "RJ00000111__a.zip": {"work_id": "RJ00000111", "creation_date": "2026-03-12", "updated_date": "", "version": "", "size": 1},
+          "RJ00000111__c.zip": {"work_id": "RJ00000111", "creation_date": "2026-03-12", "updated_date": "2026-09-21", "version": "1.17", "size": 3},
+          "RJ00000111__b.zip": {"work_id": "RJ00000111", "creation_date": "2026-03-12", "updated_date": "2026-04-02T00:00:00", "version": "1.036", "size": 2},
+          "RJ00000112__d.zip": {"work_id": "RJ00000112", "creation_date": "not a date", "size": 4}
         }}"#;
         let catalog = Catalog::new(
-            ["2026-04".to_owned()],
-            parse_manifest("2026-04", manifest.as_bytes()).unwrap(),
+            ["2026-03".to_owned()],
+            parse_manifest("2026-03", manifest.as_bytes()).unwrap(),
         );
         let found: Vec<_> = catalog
-            .search("RJ01549336", 10)
+            .search("RJ00000111", 10)
             .into_iter()
             .map(|entry| (entry.version.as_str(), entry.updated.as_str()))
             .collect();
         assert_eq!(
             found,
-            [("1.19", "2026-10-03"), ("1.044", "2026-05-08"), ("", "")]
+            [("1.17", "2026-09-21"), ("1.036", "2026-04-02"), ("", "")]
         );
-        let original = catalog.entry("2026-04", "RJ01549336__a.zip").unwrap();
+        let original = catalog.entry("2026-03", "RJ00000111__a.zip").unwrap();
         assert_eq!(
             (original.released.as_str(), original.dated()),
-            ("2026-04-30", "2026-04-30")
+            ("2026-03-12", "2026-03-12")
         );
         assert_eq!(
             catalog
-                .entry("2026-04", "RJ01549337__d.zip")
+                .entry("2026-03", "RJ00000112__d.zip")
                 .unwrap()
                 .dated(),
             ""
@@ -663,12 +663,12 @@ mod tests {
     #[test]
     fn finds_titles_circles_and_full_width_input() {
         let catalog = catalog();
-        assert_eq!(catalog.search("星降る", 10)[0].work_id, "RJ108376");
+        assert_eq!(catalog.search("星降る", 10)[0].work_id, "RJ000112");
         assert_eq!(catalog.search("amaoto", 10).len(), 2);
-        assert_eq!(catalog.search("amaoto summer", 10)[0].work_id, "RJ108375");
+        assert_eq!(catalog.search("amaoto summer", 10)[0].work_id, "RJ000111");
         assert_eq!(
-            catalog.search("ＲＪ１０８３７５", 10)[0].work_id,
-            "RJ108375"
+            catalog.search("ＲＪ０００１１１", 10)[0].work_id,
+            "RJ000111"
         );
         assert!(catalog.search("   ", 10).is_empty());
         assert!(catalog.search("nothing-like-this", 10).is_empty());

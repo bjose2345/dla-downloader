@@ -1,7 +1,7 @@
 # Builds the DLA Downloader Windows installer (NSIS) on a Windows 10/11 PC.
 #
 # Needs, already installed: Visual Studio Build Tools 2022 with the C++
-# workload, rustup with Rust 1.97.1 (MSVC), and Node 26.7.0. pnpm and the
+# workload, rustup with Rust 1.100.1 (MSVC), and Node 26.15.0. pnpm and the
 # Tauri CLI are installed at pinned versions into tauri2\.windows-tools, and
 # Tauri downloads NSIS itself on the first build.
 #
@@ -14,11 +14,11 @@ param([switch]$SkipTests)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
-$RustVersion = '1.97.1'
-$NodeVersion = 'v26.7.0'
-$PnpmVersion = '11.21.0'
-$TauriCliVersion = '2.11.4'
-$CloudflaredSha256 = 'f096265ec2fcbe9bb6e2d64268db167ced3fcbb83d894bdb9e2fcdb26f2ea7e2'
+$RustVersion = '1.100.1'
+$NodeVersion = 'v26.15.0'
+$PnpmVersion = '12.29.0'
+$TauriCliVersion = '2.13.1'
+$CloudflaredSha256 = 'd521b3bf68982165f0d06d76732f22d9a105ef057ff3ae4c0986f3a23190950f'
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $tauri = Join-Path $root 'tauri2'
@@ -65,6 +65,10 @@ try {
     Invoke-Checked 'Installing UI dependencies' { pnpm.cmd --dir ui install --frozen-lockfile --config.confirmModulesPurge=false }
     Invoke-Checked 'Checking and testing the UI' { pnpm.cmd --dir ui typecheck; if ($LASTEXITCODE -eq 0) { pnpm.cmd --dir ui test } }
     if (-not $SkipTests) {
+        # Test builds keep no debug info or incremental cache, which grew
+        # the VM's target\debug by gigabytes; release builds are not affected.
+        $env:CARGO_PROFILE_DEV_DEBUG = '0'
+        $env:CARGO_INCREMENTAL = '0'
         Invoke-Checked 'Testing the Rust workspace' { cargo test --workspace }
     }
     $env:CI = 'true'

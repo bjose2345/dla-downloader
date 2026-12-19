@@ -10,17 +10,19 @@ import { Logo } from "../shared/Logo";
 interface Props {
   info: AppInfo;
   account: string;
+  session: SessionView;
   library: LibraryView | null;
   connection: ConnectionView | null;
   failure: string | null;
   run: (command: Promise<SessionView>) => void;
   runLibrary: (command: Promise<LibraryView>) => void;
   onOpenSettings: () => void;
+  onSignOutEverywhere: () => void;
   updateReady: boolean;
 }
 
 /** The signed-in app: the Download page under a header with the account. */
-export function AppShell({ info, account, library, connection, failure, run, runLibrary, onOpenSettings, updateReady }: Props) {
+export function AppShell({ info, account, session, library, connection, failure, run, runLibrary, onOpenSettings, onSignOutEverywhere, updateReady }: Props) {
   const { t } = usePresentation();
   const route = connection?.archive ?? null;
   const link = connectionText(t, route);
@@ -39,7 +41,10 @@ export function AppShell({ info, account, library, connection, failure, run, run
           <AccountMenu
             account={account}
             selfTest={info.selfTest}
+            signedInUntil={session.signedInUntil}
+            canSignOutEverywhere={session.canSignOutEverywhere}
             onSignOut={() => run(gateway.signOut())}
+            onSignOutEverywhere={onSignOutEverywhere}
             onOpenSettings={onOpenSettings}
           />
           <HeaderTools onOpenSettings={onOpenSettings} updateReady={updateReady} />

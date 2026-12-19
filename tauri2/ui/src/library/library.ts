@@ -108,7 +108,7 @@ export function summarizeCopies(copies: Copy[]): CopySummary {
   return { several, latest };
 }
 
-/** "v1.19 · Updated 2026-10-03", "Released 2026-04-30", or null. */
+/** "v1.17 · Updated 2026-09-21", "Released 2026-03-12", or null. */
 export function copyLabel(t: Translate, copy: Copy): string | null {
   const parts: string[] = [];
   if (copy.version) parts.push(/^v/i.test(copy.version) ? copy.version : `v${copy.version}`);

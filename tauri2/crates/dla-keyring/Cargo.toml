@@ -1,0 +1,25 @@
+[package]
+name = "dla-keyring"
+description = "Keeps the sign-in in the system password store"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+dla-sign-in.workspace = true
+zeroize.workspace = true
+
+# A pure Rust Secret Service client over zbus: no libdbus and no OpenSSL.
+# `crypto-rust` encrypts the secret on the session bus.
+[target.'cfg(target_os = "linux")'.dependencies]
+secret-service = { version = "=6.0.0", default-features = false, features = ["rt-default", "crypto-rust"] }
+zbus = { version = "=6.6.0", default-features = false, features = ["default-rt"] }
+zruntime = { version = "=0.2.5", default-features = false, features = ["helper"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
+
+[dev-dependencies]
+tempfile.workspace = true

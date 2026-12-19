@@ -32,3 +32,11 @@ pub fn from_environment() -> Result<Mode, EndpointError> {
 pub fn private_endpoint() -> Endpoint {
     Endpoint::private(Arc::from(UPLOAD_CA))
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_built_in_upload_ca_makes_a_client() {
+        assert!(dla_remote::ArchiveClient::signed_out(&super::private_endpoint()).is_ok());
+    }
+}

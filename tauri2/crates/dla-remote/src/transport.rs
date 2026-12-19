@@ -110,6 +110,15 @@ impl Endpoint {
     }
 
     pub(crate) fn agent(&self) -> Result<Agent, EndpointError> {
+        self.agent_with(CONNECT_TIMEOUT, RESPONSE_TIMEOUT)
+    }
+
+    /// For ending sessions, which must not keep the member waiting.
+    pub(crate) fn quick_agent(&self, timeout: Duration) -> Result<Agent, EndpointError> {
+        self.agent_with(timeout, timeout)
+    }
+
+    fn agent_with(&self, connect: Duration, response: Duration) -> Result<Agent, EndpointError> {
         let tls = match &self.target {
             Target::Private { upload_ca_pem } => {
                 let ca =
@@ -128,9 +137,9 @@ impl Endpoint {
             .max_redirects(0)
             .max_redirects_will_error(false)
             .http_status_as_error(false)
-            .timeout_connect(Some(CONNECT_TIMEOUT))
-            .timeout_recv_response(Some(RESPONSE_TIMEOUT))
-            .timeout_recv_body(Some(RESPONSE_TIMEOUT))
+            .timeout_connect(Some(connect))
+            .timeout_recv_response(Some(response))
+            .timeout_recv_body(Some(response))
             .user_agent(concat!("dla-downloader/", env!("CARGO_PKG_VERSION")))
             .build();
         Ok(match &self.dial {
@@ -197,16 +206,21 @@ pub struct Credentials {
     pub password: Zeroizing<String>,
 }
 
-impl Credentials {
-    pub(crate) fn authorization(&self) -> Zeroizing<String> {
-        let token = Zeroizing::new(format!("{}:{}", self.username, self.password.as_str()));
-        Zeroizing::new(format!("Basic {}", STANDARD.encode(token.as_bytes())))
-    }
+pub(crate) fn basic(username: &str, password: &str) -> Zeroizing<String> {
+    let pair = Zeroizing::new(format!("{username}:{password}"));
+    Zeroizing::new(format!("Basic {}", STANDARD.encode(pair.as_bytes())))
+}
+
+pub(crate) fn bearer(token: &str) -> Zeroizing<String> {
+    Zeroizing::new(format!("Bearer {token}"))
 }
 
 #[derive(Deserialize)]
 struct Failure {
+    #[serde(default)]
     error: String,
+    #[serde(default)]
+    reason: String,
 }
 
 /// Reads at most `limit` bytes. ureq's own limit fails on a body of exactly
@@ -234,10 +248,19 @@ pub(crate) fn read_limited(
 }
 
 /// Maps a non-success reply to an error, keeping the server's own short
-/// explanation (receiver JSON or SFTPGo's plain text) when there is one.
+/// explanation (receiver JSON or SFTPGo's plain text) when there is one. An
+/// ended session and a refused account are told apart by the reason.
 pub(crate) fn status_error(status: u16, body: &[u8]) -> RemoteError {
-    let message = serde_json::from_slice::<Failure>(body)
-        .ok()
+    let failure = serde_json::from_slice::<Failure>(body).ok();
+    let kind = match (
+        status,
+        failure.as_ref().map(|failure| failure.reason.as_str()),
+    ) {
+        (401, Some("token")) => RemoteErrorKind::SignInEnded,
+        (503, Some("refused")) => RemoteErrorKind::Refused,
+        _ => RemoteErrorKind::Status(status),
+    };
+    let message = failure
         .map(|failure| failure.error)
         .or_else(|| {
             std::str::from_utf8(body)
@@ -257,7 +280,7 @@ pub(crate) fn status_error(status: u16, body: &[u8]) -> RemoteError {
             }
             .to_owned()
         });
-    RemoteError::new(RemoteErrorKind::Status(status), message)
+    RemoteError::new(kind, message)
 }
 
 pub(crate) fn decode_json<T: DeserializeOwned>(
@@ -340,6 +363,25 @@ mod tests {
     fn the_private_base_is_fixed() {
         let ca: Arc<[u8]> = Arc::from(&b"x"[..]);
         assert_eq!(Endpoint::private(ca).base(), PRIVATE_ARCHIVE);
+    }
+
+    #[test]
+    fn an_ended_session_and_a_refused_account_are_told_apart() {
+        let ended = status_error(401, br#"{"error":"Sign in again.","reason":"token"}"#);
+        assert_eq!(ended.kind, RemoteErrorKind::SignInEnded);
+        assert_eq!(ended.message, "Sign in again.");
+        assert_eq!(
+            status_error(401, br#"{"error":"Wrong.","reason":"credentials"}"#).kind,
+            RemoteErrorKind::Status(401)
+        );
+        assert_eq!(
+            status_error(503, br#"{"error":"Later.","reason":"refused"}"#).kind,
+            RemoteErrorKind::Refused
+        );
+        assert_eq!(
+            status_error(503, br#"{"error":"Later.","reason":"unavailable"}"#).kind,
+            RemoteErrorKind::Status(503)
+        );
     }
 
     #[test]

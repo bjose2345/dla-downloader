@@ -11,7 +11,14 @@ mod session;
 mod system;
 mod window_state;
 
-use std::{path::PathBuf, sync::Arc};
+use std::{
+    path::PathBuf,
+    sync::{Arc, OnceLock, Weak},
+};
+
+use dla_keyring::{MemoryPasswordStore, SystemPasswordStore};
+use dla_remote::ArchiveClient;
+use dla_sign_in::RememberedSignInStore;
 
 use tauri::{
     Emitter, Manager, PhysicalPosition, PhysicalSize, RunEvent, WebviewWindow,
@@ -20,7 +27,7 @@ use tauri::{
 
 use crate::{
     app_update::{AppUpdateView, AppUpdater},
-    connection::{Connection, ConnectionNotifier, ConnectionView},
+    connection::{Connection, ConnectionNotifier, ConnectionView, RouteView},
     library::{Library, LibraryView},
     local_store::LocalStore,
     mode::Mode,
@@ -57,6 +64,8 @@ pub fn run() {
             commands::account::session,
             commands::account::sign_in,
             commands::account::sign_out,
+            commands::account::sign_out_everywhere,
+            commands::account::try_sign_in_again,
             commands::account::set_remember_account,
             commands::account::open_password_page,
             commands::account::change_password,
@@ -107,44 +116,70 @@ pub fn run() {
 /// command before the state behind it exists.
 fn start(app: &mut tauri::App, mode: Mode) -> Result<(), Box<dyn std::error::Error>> {
     let events = app.handle().clone();
+    // The session exists only after the connection, which tells it when the
+    // route comes up.
+    let follower: Arc<OnceLock<Weak<Session>>> = Arc::default();
+    let route_follower = Arc::clone(&follower);
     let connection_notify: ConnectionNotifier = Arc::new(move |view: &ConnectionView| {
         let _ = events.emit(CONNECTION_CHANGED, view);
+        if let Some(session) = route_follower.get().and_then(Weak::upgrade) {
+            session.route_changed(route_ready(&view.archive));
+        }
     });
     let (endpoint, connection) = match mode {
         Mode::SelfTest(endpoint) => (endpoint, Connection::self_test(connection_notify)),
         Mode::Private => Connection::private(connection_notify),
     };
-    app.manage(Arc::new(connection));
+    let connection = Arc::new(connection);
+    app.manage(Arc::clone(&connection));
     let data_dir = app.path().app_local_data_dir().ok();
+    let client = Arc::new(ArchiveClient::signed_out(&endpoint)?);
+    // The system's password store keeps a session token, never the password;
+    // the self-test keeps its demo sign-in in memory for the run only.
+    let keeper: Arc<dyn RememberedSignInStore> = if endpoint.is_self_test() {
+        Arc::new(MemoryPasswordStore::default())
+    } else {
+        let config = app.config();
+        Arc::new(SystemPasswordStore::new(
+            &config.identifier,
+            config.product_name.as_deref().unwrap_or(&config.identifier),
+            data_dir
+                .as_ref()
+                .map(|directory| directory.join("forget-sign-in"))
+                .unwrap_or_default(),
+        ))
+    };
     let handle = app.handle().clone();
     let notify = Arc::new(move |view: &SessionView| {
         let _ = handle.emit(SESSION_CHANGED, view);
     });
-    app.manage(Arc::new(Session::new(
+    let session = Arc::new(Session::new(
         endpoint.clone(),
+        Arc::clone(&client),
+        keeper,
         LocalStore::new(
             data_dir
                 .as_ref()
                 .map(|directory| directory.join("account.json")),
         ),
+        Arc::new(move || route_ready(&connection.view().archive)),
         notify,
-    )));
+    ));
+    let _ = follower.set(Arc::downgrade(&session));
+    app.manage(Arc::clone(&session));
     let handle = app.handle().clone();
     let notify = Arc::new(move |view: &LibraryView| {
         let _ = handle.emit(LIBRARY_CHANGED, view);
     });
-    app.manage(Arc::new(Library::new(
-        endpoint.clone(),
-        data_dir.clone(),
-        notify,
-    )));
+    let library = Arc::new(Library::new(Arc::clone(&client), data_dir.clone(), notify));
+    app.manage(Arc::clone(&library));
     let handle = app.handle().clone();
     let notify = Arc::new(move |view: &AppUpdateView| {
         let _ = handle.emit(APP_UPDATE_CHANGED, view);
     });
     // The public half of the DLA update key, embedded by build.rs.
     let updater = Arc::new(AppUpdater::new(
-        endpoint,
+        Arc::clone(&client),
         data_dir.clone(),
         app.package_info().version.to_string(),
         option_env!("DLA_UPDATE_KEY"),
@@ -153,7 +188,16 @@ fn start(app: &mut tauri::App, mode: Mode) -> Result<(), Box<dyn std::error::Err
         notify,
     ));
     updater.start();
-    app.manage(updater);
+    app.manage(Arc::clone(&updater));
+    session.stay_signed_in(move || {
+        if client.signed_in_as().is_some() {
+            updater.sign_in();
+            library.sign_in();
+        } else {
+            library.sign_out();
+            updater.sign_out();
+        }
+    });
     let window = app
         .config()
         .app
@@ -177,6 +221,10 @@ fn start(app: &mut tauri::App, mode: Mode) -> Result<(), Box<dyn std::error::Err
     }
     app.manage(place);
     Ok(())
+}
+
+fn route_ready(route: &RouteView) -> bool {
+    matches!(route, RouteView::SelfTest | RouteView::Connected)
 }
 
 fn remember_place(window: &tauri::Window, event: &WindowEvent) {

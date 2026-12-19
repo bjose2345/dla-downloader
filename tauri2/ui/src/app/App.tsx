@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { AppShell } from "./AppShell";
 import { SettingsPanel } from "./SettingsPanel";
+import { SignOutEverywhereDialog } from "./SignOutEverywhereDialog";
 import { WelcomeScreen } from "./WelcomeScreen";
 import { gateway } from "../backend/gateway";
 import { usePresentation } from "../preferences/PresentationProvider";
@@ -21,6 +22,7 @@ export function App() {
   const appUpdate = useAppUpdate();
   const connection = useConnection();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [askingEverywhere, setAskingEverywhere] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const account = view?.account ?? null;
 
@@ -33,6 +35,11 @@ export function App() {
       () => void queryClient.invalidateQueries({ queryKey: ["zoom"] }),
     );
   };
+  // A question left open when the sign-in ended is not asked again later.
+  useEffect(() => {
+    if (!account) setAskingEverywhere(false);
+  }, [account]);
+
   const zoomTo = useRef(setZoom);
   zoomTo.current = setZoom;
   useEffect(() => {
@@ -91,12 +98,14 @@ export function App() {
             <AppShell
               info={info.data}
               account={account}
+              session={view}
               library={library.view}
               connection={connection}
               failure={failure}
               run={(command) => void run(command)}
               runLibrary={runLibrary}
               onOpenSettings={openSettings}
+              onSignOutEverywhere={() => setAskingEverywhere(true)}
               updateReady={updateReady}
             />
           </motion.div>
@@ -106,13 +115,28 @@ export function App() {
               info={info.data}
               connection={connection}
               notice={view.notice}
-              onSignIn={(username, password) => run(gateway.signIn(username, password)).then(() => queryClient.invalidateQueries({ queryKey: ["app-info"] }))}
+              starting={view.starting}
+              canStaySignedIn={view.canStaySignedIn}
+              onSignIn={(username, password, staySignedIn) =>
+                run(gateway.signIn(username, password, staySignedIn)).then(() => queryClient.invalidateQueries({ queryKey: ["app-info"] }))
+              }
+              onTryAgain={() => void run(gateway.trySignInAgain())}
               onOpenSettings={openSettings}
               updateReady={updateReady}
             />
           </motion.div>
         )}
       </AnimatePresence>
+      <SignOutEverywhereDialog
+        open={Boolean(account) && askingEverywhere}
+        onClose={() => setAskingEverywhere(false)}
+        onConfirm={() =>
+          gateway.signOutEverywhere().then((outcome) => {
+            accept(outcome.session);
+            return outcome.problem;
+          })
+        }
+      />
       <SettingsPanel
         open={settingsOpen}
         info={info.data}

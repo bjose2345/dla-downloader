@@ -16,9 +16,8 @@ use dla_library::{
     MANIFEST_NAME, Recent, RefreshOptions, RefreshSummary, download, existing_copy, now_seconds,
     split_part,
 };
-use dla_remote::{ArchiveClient, Credentials, Endpoint, PauseSignal, RemoteError, RemoteErrorKind};
+use dla_remote::{ArchiveClient, PauseSignal, RemoteError, RemoteErrorKind};
 use serde::{Deserialize, Serialize};
-use zeroize::Zeroizing;
 
 use crate::system::write_private;
 
@@ -378,7 +377,7 @@ impl Inner {
 
 /// Browsing, searching and downloading the archive for the signed-in account.
 pub struct Library {
-    endpoint: Endpoint,
+    client: Arc<ArchiveClient>,
     notify: LibraryNotifier,
     downloads_path: Option<PathBuf>,
     options: DownloadOptions,
@@ -391,8 +390,12 @@ pub struct Library {
 impl Library {
     /// Loads the cached catalog and the remembered downloads. Downloads that
     /// were running when the app closed continue after the next sign-in.
-    pub fn new(endpoint: Endpoint, data_dir: Option<PathBuf>, notify: LibraryNotifier) -> Self {
-        let kind = if endpoint.is_self_test() {
+    pub fn new(
+        client: Arc<ArchiveClient>,
+        data_dir: Option<PathBuf>,
+        notify: LibraryNotifier,
+    ) -> Self {
+        let kind = if client.is_self_test() {
             "self-test"
         } else {
             "private"
@@ -421,7 +424,7 @@ impl Library {
             })
             .collect();
         Self {
-            endpoint,
+            client,
             notify,
             downloads_path,
             options: DownloadOptions::default(),
@@ -450,6 +453,12 @@ impl Library {
 
     fn lock(&self) -> MutexGuard<'_, Inner> {
         self.inner.lock().expect("library lock")
+    }
+
+    /// Smaller ranges, so a test can act between two of them.
+    #[cfg(test)]
+    pub(crate) fn set_chunk_size(&mut self, chunk_size: u64) {
+        self.options.chunk_size = chunk_size;
     }
 
     fn catalog(&self) -> Arc<Catalog> {
@@ -575,21 +584,10 @@ impl Library {
             .collect()
     }
 
-    /// Called after the session verified the account's password.
-    pub fn sign_in(self: &Arc<Self>, username: String, password: Zeroizing<String>) -> LibraryView {
-        let client = match ArchiveClient::new(&self.endpoint, Credentials { username, password }) {
-            Ok(client) => Arc::new(client),
-            Err(error) => {
-                let mut inner = self.lock();
-                inner.notice = Some(LibraryNotice::with_detail(
-                    LibraryNoticeCode::Certificate,
-                    error.to_string(),
-                ));
-                return self.changed(inner);
-            }
-        };
+    /// Called once the session signed the shared client in.
+    pub fn sign_in(self: &Arc<Self>) -> LibraryView {
         let mut inner = self.lock();
-        inner.client = Some(client);
+        inner.client = Some(Arc::clone(&self.client));
         inner.notice = None;
         self.changed(inner);
         self.refresh(false);
@@ -869,7 +867,13 @@ impl Library {
         if inner.running.is_some() {
             return;
         }
-        let Some(client) = inner.client.clone() else {
+        // A session that just ended is let go by the client before the app
+        // signs the library out; nothing starts in between.
+        let Some(client) = inner
+            .client
+            .clone()
+            .filter(|client| client.signed_in_as().is_some())
+        else {
             return;
         };
         let Some(item) = inner
@@ -949,6 +953,15 @@ impl Library {
                         }
                     }
                     Err(DownloadError::Paused) => {
+                        item.saved.state = if by_user {
+                            DownloadState::Paused
+                        } else {
+                            DownloadState::Queued
+                        };
+                    }
+                    // The sign-in ended: it waits for the next one, from its
+                    // saved part.
+                    Err(DownloadError::Remote(error)) if waits_for_sign_in(&error) => {
                         item.saved.state = if by_user {
                             DownloadState::Paused
                         } else {
@@ -1092,9 +1105,25 @@ fn archive_file(path: &str) -> Option<(&str, &str)> {
     (valid(folder) && valid(name) && name != MANIFEST_NAME).then_some((folder, name))
 }
 
+fn waits_for_sign_in(error: &RemoteError) -> bool {
+    matches!(
+        error.kind,
+        RemoteErrorKind::SignInEnded | RemoteErrorKind::SignedOut
+    )
+}
+
 fn remote_notice(error: RemoteError) -> LibraryNotice {
     match error.kind {
         RemoteErrorKind::Status(401) => LibraryNotice::new(LibraryNoticeCode::SignInRejected),
+        RemoteErrorKind::SignInEnded | RemoteErrorKind::SignedOut => {
+            LibraryNotice::new(LibraryNoticeCode::SignInRequired)
+        }
+        // A paused membership: the receiver's own words say so.
+        RemoteErrorKind::Refused => LibraryNotice {
+            code: LibraryNoticeCode::Server,
+            detail: Some(error.message),
+            status: Some(503),
+        },
         RemoteErrorKind::Status(403) => LibraryNotice::new(LibraryNoticeCode::Forbidden),
         RemoteErrorKind::Status(404) => LibraryNotice::new(LibraryNoticeCode::NotFound),
         RemoteErrorKind::Status(status) => LibraryNotice {
@@ -1145,11 +1174,12 @@ mod tests {
     use sha2::{Digest, Sha256};
 
     use super::*;
-    use crate::go_services::{GoServices, PASSWORD};
+    use crate::go_services::GoServices;
 
     fn open_library(directory: &Path) -> Arc<Library> {
+        let endpoint = dla_remote::Endpoint::self_test("http://127.0.0.1:9/v1").unwrap();
         Arc::new(Library::new(
-            Endpoint::self_test("http://127.0.0.1:9/v1").unwrap(),
+            Arc::new(ArchiveClient::signed_out(&endpoint).unwrap()),
             Some(directory.to_owned()),
             Arc::new(|_| {}),
         ))
@@ -1343,11 +1373,11 @@ mod tests {
         };
         let data = tempfile::tempdir().unwrap();
         let library = Arc::new(Library::new(
-            go.endpoint(),
+            go.client("demo-a"),
             Some(data.path().to_owned()),
             Arc::new(|_| {}),
         ));
-        library.sign_in("demo-a".into(), Zeroizing::new(PASSWORD.into()));
+        library.sign_in();
         wait_for(&library, |view| {
             view.files == 2 && view.refreshing.is_none()
         });
@@ -1401,11 +1431,11 @@ mod tests {
         library.clear_finished();
         drop(library);
         let library = Arc::new(Library::new(
-            go.endpoint(),
+            go.client("demo-a"),
             Some(data.path().to_owned()),
             Arc::new(|_| {}),
         ));
-        library.sign_in("demo-a".into(), Zeroizing::new(PASSWORD.into()));
+        library.sign_in();
         library.queue(folder.path().to_owned(), both());
         let view = wait_for(&library, finished);
         assert!(view.downloads.iter().all(|download| download.existing));

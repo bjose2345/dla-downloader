@@ -13,14 +13,18 @@ import type {
   RecentFile,
   RequestedFile,
   SessionView,
+  SignOutOutcome,
 } from "./types";
 
 export const gateway = {
   appInfo: () => invoke<AppInfo>("app_info"),
   connectionStatus: () => invoke<ConnectionView>("connection_status"),
   session: () => invoke<SessionView>("session"),
-  signIn: (username: string, password: string) => invoke<SessionView>("sign_in", { username, password }),
+  signIn: (username: string, password: string, staySignedIn: boolean) =>
+    invoke<SessionView>("sign_in", { username, password, staySignedIn }),
   signOut: () => invoke<SessionView>("sign_out"),
+  signOutEverywhere: () => invoke<SignOutOutcome>("sign_out_everywhere"),
+  trySignInAgain: () => invoke<SessionView>("try_sign_in_again"),
   library: () => invoke<LibraryView>("library"),
   libraryFolders: () => invoke<FolderSummary[]>("library_folders"),
   librarySearch: (query: string) => invoke<CatalogEntry[]>("library_search", { query }),

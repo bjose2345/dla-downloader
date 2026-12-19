@@ -9,12 +9,15 @@ publish.workspace = true
 
 [dependencies]
 base64.workspace = true
+dla-sign-in.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+time.workspace = true
 ureq.workspace = true
 url.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+time = { workspace = true, features = ["formatting"] }

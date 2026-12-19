@@ -43,6 +43,8 @@ const NOTICES: readonly { name: string; license: string; owner: string }[] = [
   { name: "RustCrypto (SHA-2)", license: "Apache-2.0 / MIT", owner: "Their contributors" },
   { name: "rustls, ureq", license: "Apache-2.0 / MIT / ISC", owner: "rustls and ureq contributors" },
   { name: "minisign-verify", license: "MIT", owner: "Frank Denis" },
+  { name: "secret-service, zbus", license: "Apache-2.0 / MIT", owner: "Their contributors" },
+  { name: "time", license: "Apache-2.0 / MIT", owner: "Time contributors" },
 ];
 
 const THEMES: readonly { id: ThemeChoice; icon: typeof Sun }[] = [

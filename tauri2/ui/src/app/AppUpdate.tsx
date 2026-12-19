@@ -1,6 +1,7 @@
 import { CircleAlert, CircleCheck, CloudDownload, RefreshCw, RotateCw } from "lucide-react";
 
 import { relativeTime } from "../shared/format";
+import { percentOf, ProgressBar } from "../shared/ProgressBar";
 import { usePresentation } from "../preferences/PresentationProvider";
 import type { MessageKey, Translate } from "../i18n/catalogs";
 import type { AppUpdateView } from "../backend/types";
@@ -51,7 +52,9 @@ export function AppUpdateSection({ update, onCheck, onInstall }: Props) {
         <StatusIcon tone={tone} spinning={update.checking} />
         <span>{text}</span>
       </div>
-      {update.downloading && <progress max={update.downloading.total || 1} value={update.downloading.received} />}
+      {update.downloading && (
+        <ProgressBar percent={percentOf(update.downloading.received, update.downloading.total)} />
+      )}
       {update.latest && update.notes && (
         <p className="app-update-notes">
           <strong>{t("appUpdate.whatsNew")}</strong>

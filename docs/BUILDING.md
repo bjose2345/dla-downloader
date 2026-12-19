@@ -8,15 +8,15 @@ Windows, the Linux AppImage on Linux. The GitHub workflow in
 
 | Tool | Version |
 | --- | --- |
-| Rust | 1.97.1 (from `rust-toolchain.toml`) |
-| Node.js | 26.7.0 |
-| pnpm | 11.21.0 (from `tauri2/ui/package.json`) |
-| Tauri CLI | 2.11.4 |
+| Rust | 1.100.1 (from `rust-toolchain.toml`) |
+| Node.js | 26.15.0 |
+| pnpm | 12.29.0 (from `tauri2/ui/package.json`) |
+| Tauri CLI | 2.13.1 |
 
 ```bash
 corepack enable
 cd tauri2/ui && pnpm install --frozen-lockfile && cd ../..
-cargo install tauri-cli --version 2.11.4 --locked
+cargo install tauri-cli --version 2.13.1 --locked
 ```
 
 ## The bundled cloudflared

@@ -5,6 +5,7 @@ import { gateway } from "../backend/gateway";
 import type { AccountProblem } from "../backend/types";
 import type { MessageKey } from "../i18n/catalogs";
 import { usePresentation } from "../preferences/PresentationProvider";
+import { PasswordInput } from "../shared/PasswordInput";
 
 /** What is wrong with the typed email form before anything is sent, or null. */
 export function emailFormProblem(email: string, current: string): string | null {
@@ -17,7 +18,8 @@ export function emailFormProblem(email: string, current: string): string | null 
 
 /**
  * Settings › Account: the address SFTPGo sends a reset code to when the
- * password is forgotten. Changing it asks for the current password.
+ * password is forgotten. Changing it asks for the current password. Signed
+ * in with a kept sign-in the address is not shown, but it can be changed.
  */
 export function EmailSetting({ signedIn, open }: { signedIn: boolean; open: boolean }) {
   const { t } = usePresentation();
@@ -67,6 +69,7 @@ export function EmailSetting({ signedIn, open }: { signedIn: boolean; open: bool
       const outcome = await gateway.setAccountEmail(current, typed.trim());
       if (outcome.changed) {
         setEmail(outcome.email ?? typed.trim());
+        setLoadProblem(null);
         close();
         setSaved(true);
       } else {
@@ -79,6 +82,8 @@ export function EmailSetting({ signedIn, open }: { signedIn: boolean; open: bool
     }
   };
 
+  // A kept sign-in may not read the address; the password typed to change it may.
+  const hidden = loadProblem?.code === "password_required";
   let description = t("settings.emailDescription");
   if (!signedIn) description = t("password.signInFirst");
   else if (saved) description = t("email.saved");
@@ -97,7 +102,7 @@ export function EmailSetting({ signedIn, open }: { signedIn: boolean; open: bool
           <button
             type="button"
             className="secondary compact"
-            disabled={!signedIn || email === null}
+            disabled={!signedIn || (email === null && !hidden)}
             onClick={() => {
               setSaved(false);
               setTyped(email ?? "");
@@ -105,7 +110,7 @@ export function EmailSetting({ signedIn, open }: { signedIn: boolean; open: bool
             }}
           >
             <Mail size={15} aria-hidden="true" />
-            {email ? t("email.change") : t("email.add")}
+            {email || hidden ? t("email.change") : t("email.add")}
           </button>
         )}
       </div>
@@ -117,7 +122,7 @@ export function EmailSetting({ signedIn, open }: { signedIn: boolean; open: bool
           </label>
           <label>
             <span className="small-label">{t("password.current")}</span>
-            <input type="password" autoComplete="current-password" value={current} onChange={(event) => setCurrent(event.target.value)} />
+            <PasswordInput autoComplete="current-password" value={current} onChange={(event) => setCurrent(event.target.value)} />
           </label>
           {problem && (
             <p className="password-problem" role="alert">

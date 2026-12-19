@@ -5,11 +5,13 @@
 
 use std::path::Path;
 
+use dla_remote::{Credentials, Endpoint};
 use serde_json::json;
 use sha2::{Digest, Sha256};
+use zeroize::Zeroizing;
 
 use super::*;
-use crate::go_services::GoServices;
+use crate::go_services::{GoServices, PASSWORD};
 
 const TEST_KEY: &str = include_str!("../../../crates/dla-app-update/tests/fixtures/test.key.pub");
 const PAYLOAD: &[u8] = include_bytes!("../../../crates/dla-app-update/tests/fixtures/payload.bin");
@@ -56,6 +58,15 @@ impl Services {
     }
 }
 
+/// The demo account's client; the updater uses it once signed in.
+fn client(endpoint: &Endpoint) -> Arc<ArchiveClient> {
+    let credentials = Credentials {
+        username: "demo-a".into(),
+        password: Zeroizing::new(PASSWORD.into()),
+    };
+    Arc::new(ArchiveClient::new(endpoint, credentials).unwrap())
+}
+
 fn updater(
     endpoint: Endpoint,
     data: &Path,
@@ -63,7 +74,7 @@ fn updater(
     app_image: Option<&Path>,
 ) -> Arc<AppUpdater> {
     Arc::new(AppUpdater::new(
-        endpoint,
+        client(&endpoint),
         Some(data.to_owned()),
         current.to_owned(),
         Some(TEST_KEY),
@@ -73,7 +84,7 @@ fn updater(
 }
 
 fn sign_in(updater: &Arc<AppUpdater>) {
-    updater.sign_in("demo-a".into(), Zeroizing::new("local-demo".into()));
+    updater.sign_in();
 }
 
 fn wait_for(updater: &AppUpdater, done: impl Fn(&AppUpdateView) -> bool) -> AppUpdateView {
@@ -210,7 +221,7 @@ fn without_the_update_key_nothing_is_checked() {
     let data = tempfile::tempdir().unwrap();
     let endpoint = Endpoint::self_test("http://127.0.0.1:9/v1").unwrap();
     let updater = Arc::new(AppUpdater::new(
-        endpoint,
+        client(&endpoint),
         Some(data.path().to_owned()),
         "0.3.0".into(),
         None,

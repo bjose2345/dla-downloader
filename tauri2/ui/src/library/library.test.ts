@@ -89,11 +89,11 @@ function entry(workId: string): CatalogEntry {
 
 describe("search helpers", () => {
   it("narrows a typed work code to that work", () => {
-    expect(isWorkCode(" rj108375 ")).toBe(true);
+    expect(isWorkCode(" rj000111 ")).toBe(true);
     expect(isWorkCode("summer rain")).toBe(false);
-    const results = [entry("RJ108375"), entry("RJ1083750")];
-    expect(narrowResults("rj108375", results).map((hit) => hit.workId)).toEqual(["RJ108375"]);
-    expect(narrowResults("RJ10837", results)).toHaveLength(2);
+    const results = [entry("RJ000111"), entry("RJ0001110")];
+    expect(narrowResults("rj000111", results).map((hit) => hit.workId)).toEqual(["RJ000111"]);
+    expect(narrowResults("RJ00011", results)).toHaveLength(2);
     expect(narrowResults("RJ999999", results)).toHaveLength(2);
   });
 });
@@ -112,40 +112,40 @@ describe("sortFiles", () => {
       ...file(name, 1, null),
       workId,
       updated,
-      released: "2026-04-30",
+      released: "2026-03-12",
     });
-    const files = [copy("RJ2__a.zip", "RJ2", null), copy("RJ1__z.zip", "RJ1", null), copy("RJ1__b.zip", "RJ1", "2026-10-03"), copy("RJ1__c.zip", "RJ1", "2026-05-08")];
+    const files = [copy("RJ2__a.zip", "RJ2", null), copy("RJ1__z.zip", "RJ1", null), copy("RJ1__b.zip", "RJ1", "2026-09-21"), copy("RJ1__c.zip", "RJ1", "2026-04-02")];
     expect(sortFiles(files, "name", true).map((f) => f.name)).toEqual(["RJ1__b.zip", "RJ1__c.zip", "RJ1__z.zip", "RJ2__a.zip"]);
   });
 });
 
 describe("a work's copies", () => {
-  const copy = (name: string, version: string, updated: string, workId = "RJ01549336") =>
-    entryCopy({ ...entry(workId), fileName: name, path: `/dlsite/2026-04/${name}`, version, updated, released: "2026-04-30" });
+  const copy = (name: string, version: string, updated: string, workId = "RJ00000111") =>
+    entryCopy({ ...entry(workId), fileName: name, path: `/dlsite/2026-03/${name}`, version, updated, released: "2026-03-12" });
 
   it("marks the newest copy, all parts of a split set, and only when a work has several", () => {
     const copies = [
-      copy("RJ01549336__a.zip", "", ""),
-      copy("RJ01549336__b.zip", "1.044", "2026-05-08"),
-      copy("RJ01549336__c.part1.exe", "1.19", "2026-10-03"),
-      copy("RJ01549336__c.part2.rar", "1.19", "2026-10-03"),
+      copy("RJ00000111__a.zip", "", ""),
+      copy("RJ00000111__b.zip", "1.036", "2026-04-02"),
+      copy("RJ00000111__c.part1.exe", "1.17", "2026-09-21"),
+      copy("RJ00000111__c.part2.rar", "1.17", "2026-09-21"),
       copy("RJ00000001__d.zip", "", "", "RJ00000001"),
     ];
     const summary = summarizeCopies(copies);
-    expect([...summary.several]).toEqual(["RJ01549336"]);
-    expect([...summary.latest].sort()).toEqual(["/dlsite/2026-04/RJ01549336__c.part1.exe", "/dlsite/2026-04/RJ01549336__c.part2.rar"]);
+    expect([...summary.several]).toEqual(["RJ00000111"]);
+    expect([...summary.latest].sort()).toEqual(["/dlsite/2026-03/RJ00000111__c.part1.exe", "/dlsite/2026-03/RJ00000111__c.part2.rar"]);
   });
 
   it("marks none when two copies share the newest date", () => {
-    const summary = summarizeCopies([copy("RJ01549336__a.zip", "", ""), copy("RJ01549336__b.zip", "", "")]);
+    const summary = summarizeCopies([copy("RJ00000111__a.zip", "", ""), copy("RJ00000111__b.zip", "", "")]);
     expect(summary.several.size).toBe(1);
     expect(summary.latest.size).toBe(0);
   });
 
   it("labels a copy with its version and date", () => {
-    expect(copyLabel(t, copy("x", "1.19", "2026-10-03"))).toBe("v1.19 · Updated 2026-10-03");
-    expect(copyLabel(t, copy("x", "v2", "2026-10-03"))).toBe("v2 · Updated 2026-10-03");
-    expect(copyLabel(t, copy("x", "", ""))).toBe("Released 2026-04-30");
+    expect(copyLabel(t, copy("x", "1.17", "2026-09-21"))).toBe("v1.17 · Updated 2026-09-21");
+    expect(copyLabel(t, copy("x", "v2", "2026-09-21"))).toBe("v2 · Updated 2026-09-21");
+    expect(copyLabel(t, copy("x", "", ""))).toBe("Released 2026-03-12");
     expect(copyLabel(t, fileCopy({ name: "x", path: "/x", size: 1, modified: null, workId: null, title: null, circle: null, version: null, updated: null, released: null, checked: false }))).toBeNull();
   });
 });

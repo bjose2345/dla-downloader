@@ -33,6 +33,11 @@ export function dateLabel(value: string | null): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+/** A day such as "30 Dec" in the interface language, from Unix seconds. */
+export function dayLabel(seconds: number, locale: string): string {
+  return new Date(seconds * 1000).toLocaleDateString(locale, { day: "numeric", month: "short" });
+}
+
 /** "5 minutes ago", "yesterday"… in the interface language. */
 export function relativeTime(seconds: number, now: number, locale: string): string {
   const format = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });

@@ -5,6 +5,7 @@ import { gateway } from "../backend/gateway";
 import type { AccountProblem } from "../backend/types";
 import type { MessageKey } from "../i18n/catalogs";
 import { usePresentation } from "../preferences/PresentationProvider";
+import { PasswordInput } from "../shared/PasswordInput";
 
 /** The receiver's minimum, checked here too so a short one is not sent. */
 export const MIN_PASSWORD_LENGTH = 8;
@@ -94,15 +95,15 @@ export function PasswordChange({ signedIn }: { signedIn: boolean }) {
         <form className="password-form" onSubmit={submit} noValidate>
           <label>
             <span className="small-label">{t("password.current")}</span>
-            <input type="password" autoComplete="current-password" value={current} onChange={(event) => setCurrent(event.target.value)} />
+            <PasswordInput autoComplete="current-password" value={current} onChange={(event) => setCurrent(event.target.value)} />
           </label>
           <label>
             <span className="small-label">{t("password.new")}</span>
-            <input type="password" autoComplete="new-password" value={next} onChange={(event) => setNext(event.target.value)} />
+            <PasswordInput autoComplete="new-password" value={next} onChange={(event) => setNext(event.target.value)} />
           </label>
           <label>
             <span className="small-label">{t("password.repeat")}</span>
-            <input type="password" autoComplete="new-password" value={repeat} onChange={(event) => setRepeat(event.target.value)} />
+            <PasswordInput autoComplete="new-password" value={repeat} onChange={(event) => setRepeat(event.target.value)} />
           </label>
           <p className="muted password-hint">{t("password.rule", { min: MIN_PASSWORD_LENGTH })}</p>
           {problem && (

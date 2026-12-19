@@ -9,6 +9,10 @@ mod transport;
 
 pub use archive::{
     AccountRefusal, ArchiveClient, ArchiveInfo, Fetched, RangeChunk, Recovery, RemoteEntry,
+    SessionEnded,
 };
 pub use error::{PauseSignal, RemoteError, RemoteErrorKind, is_digest};
 pub use transport::{Credentials, Dial, Endpoint, EndpointError, PRIVATE_ARCHIVE};
+
+#[cfg(test)]
+mod session_tests;

@@ -14,6 +14,8 @@ export function noticeText(t: Translate, notice: Notice): string {
 export function signInText(t: Translate, notice: Notice): string {
   switch (notice.code) {
     case "sign_in_rejected":
+    case "sign_in_ended":
+    case "account_refused":
     case "too_many_attempts":
     case "self_test_account_only":
     case "incompatible":

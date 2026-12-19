@@ -17,13 +17,14 @@ size, so the fields grew and shrank with the typed greeting. */
 .welcome-fields input[aria-invalid=true]:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 22%,transparent)}
 .welcome-fields input:disabled{opacity:.7}
 .password-field{position:relative}
-.password-field input{padding-right:58px}
+.password-field .password-input input{padding-right:92px}
+.password-field .password-reveal{right:50px}
 .go{position:absolute;right:6px;top:6px;width:38px;height:38px;padding:0;border-radius:10px;background:var(--blue);color:#fff}
 .go:hover:not(:disabled){background:var(--blue-dark)}
 .go:disabled{opacity:.35}
 :root[data-theme=dark] .go{background:#2f6fe0}
 /* Out of the flow, so a message never moves the logo, greeting or fields. */
-.welcome-problem{position:absolute;top:100%;left:2px;right:2px;display:flex;align-items:flex-start;gap:8px;margin:14px 0 0;color:var(--red);font-size:13px;line-height:1.45}
+.welcome-problem{position:absolute;top:100%;left:2px;right:2px;display:flex;align-items:flex-start;justify-content:center;gap:8px;text-align:center;margin:14px 0 0;color:var(--red);font-size:13px;line-height:1.45}
 .welcome-problem svg{flex-shrink:0;margin-top:1px}
 .welcome-foot{display:flex;justify-content:center;padding:0 20px 28px}
 /* The way in without an account: a pill with a round arrow badge. */
@@ -42,14 +43,28 @@ size, so the fields grew and shrank with the typed greeting. */
   .caret,.spinner,.spinning{animation:none}
   .guest-pill:hover::after{transition:none;transform:translateX(-110%)}
 }
-/* "Forgot password?" under the sign-in fields, and the recovery steps. */
-.forgot-link{display:block;margin:10px 0 0 auto;font-size:13px}
+/* Under the sign-in fields, centred: "Stay signed in", then "Forgot password?". */
+.welcome-options{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:12px}
+.stay-signed-in{display:inline-flex;align-items:center;gap:8px;margin:0;padding:4px 6px;font-size:13px;font-weight:500;color:var(--muted);cursor:pointer}
+.stay-signed-in input{width:16px;height:16px;flex-shrink:0;margin:0;padding:0;accent-color:var(--blue);cursor:pointer}
+.stay-signed-in input:disabled{cursor:not-allowed}
+.forgot-link{display:block;margin:0 auto;font-size:13px}
+/* The kept sign-in at start takes the form's place, at about its height. */
+.kept-sign-in{width:340px;max-width:100%;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
+.kept-status,.kept-problem{display:flex;align-items:flex-start;justify-content:center;gap:8px;margin:0;font-size:14px;line-height:1.45}
+.kept-status{color:var(--muted);align-items:center}
+.kept-status .spinner{border-color:color-mix(in srgb,var(--blue) 25%,transparent);border-top-color:var(--blue)}
+.kept-problem{color:var(--red)}
+.kept-problem svg{flex-shrink:0;margin-top:2px}
+/* Hidden for the first second while the password store is read. */
+.kept-reading{animation:kept-late 0s 1s both}
+@keyframes kept-late{from{visibility:hidden}to{visibility:visible}}
 .recovery{width:340px;max-width:100%;display:flex;flex-direction:column;align-items:stretch;gap:12px;margin-top:22px}
 .recovery h2{margin:0;font-size:18px;text-align:center}
 .recovery form{display:flex;flex-direction:column;gap:12px}
 .recovery-lead,.recovery-hint,.recovery-note{margin:0;font-size:13px;color:var(--muted);line-height:1.45}
 .recovery-main{height:46px;border-radius:12px}
-.recovery-problem,.recovery-done{display:flex;align-items:flex-start;gap:8px;margin:0;font-size:13px;line-height:1.45}
+.recovery-problem,.recovery-done{display:flex;align-items:flex-start;justify-content:center;gap:8px;text-align:center;margin:0;font-size:13px;line-height:1.45}
 .recovery-problem{color:var(--red)}
 .recovery-done{color:var(--success-ink)}
 .recovery-problem svg,.recovery-done svg{flex-shrink:0;margin-top:1px}

@@ -12,7 +12,7 @@ use crate::{
     connection::{Connection, ConnectionView},
     library::{DownloadState, Library},
     mode::PASSWORD_PAGE,
-    session::{AccountProblem, AppInfo, Session, SessionView},
+    session::{AccountProblem, AppInfo, Notice, Session, SessionView},
 };
 
 type Shared<'a> = State<'a, Arc<Session>>;
@@ -35,7 +35,7 @@ pub fn session(session: Shared<'_>) -> SessionView {
 }
 
 /// The download service checks the password; the Library and app updates
-/// then use the same account.
+/// then use the same sign-in. With `stay_signed_in` it is kept for two weeks.
 #[tauri::command]
 pub async fn sign_in(
     session: Shared<'_>,
@@ -43,31 +43,75 @@ pub async fn sign_in(
     updater: SharedUpdater<'_>,
     username: String,
     password: String,
+    stay_signed_in: bool,
 ) -> Result<SessionView, String> {
     let password = Zeroizing::new(password);
     let library = Arc::clone(&library);
     let updater = Arc::clone(&updater);
     blocking(&session, move |session| {
-        let view = session.sign_in(username.clone(), password.clone());
-        if view.account.as_deref() == Some(username.as_str()) {
-            updater.sign_in(username.clone(), password.clone());
-            library.sign_in(username, password);
+        let view = session.sign_in(username, password, stay_signed_in);
+        if view.account.is_some() {
+            updater.sign_in();
+            library.sign_in();
         }
         view
     })
     .await
 }
 
-/// A running download pauses and resumes at the next sign-in.
+/// A running download pauses and resumes at the next sign-in. Off the main
+/// thread: forgetting the kept sign-in waits for the password store.
 #[tauri::command]
-pub fn sign_out(
+pub async fn sign_out(
     session: Shared<'_>,
     library: SharedLibrary<'_>,
     updater: SharedUpdater<'_>,
-) -> SessionView {
-    library.sign_out();
-    updater.sign_out();
-    session.sign_out()
+) -> Result<SessionView, String> {
+    let library = Arc::clone(&library);
+    let updater = Arc::clone(&updater);
+    blocking(&session, move |session| {
+        library.sign_out();
+        updater.sign_out();
+        session.sign_out()
+    })
+    .await
+}
+
+/// The session after signing out of every device, or why it did not happen.
+#[derive(Debug, serde::Serialize)]
+pub struct SignOutOutcome {
+    session: SessionView,
+    problem: Option<Notice>,
+}
+
+/// Ends the account's sessions on every device, this one too. Without an
+/// answer from DLA nothing changes.
+#[tauri::command]
+pub async fn sign_out_everywhere(
+    session: Shared<'_>,
+    library: SharedLibrary<'_>,
+    updater: SharedUpdater<'_>,
+) -> Result<SignOutOutcome, String> {
+    let library = Arc::clone(&library);
+    let updater = Arc::clone(&updater);
+    blocking(&session, move |session| {
+        let problem = session.sign_out_everywhere().err();
+        if !session.signed_in() {
+            library.sign_out();
+            updater.sign_out();
+        }
+        SignOutOutcome {
+            session: session.view(),
+            problem,
+        }
+    })
+    .await
+}
+
+/// Tries the sign-in kept on this computer again now.
+#[tauri::command]
+pub fn try_sign_in_again(session: Shared<'_>) -> SessionView {
+    session.try_again()
 }
 
 #[tauri::command]
@@ -179,13 +223,17 @@ pub async fn change_password(
         let result = if transferring {
             Err(AccountProblem::new("busy"))
         } else {
-            session.change_password(current, new_password.clone())
+            session.change_password(current, new_password)
         };
-        AccountOutcome::from_result(result.map(|username| {
-            updater.sign_in(username.clone(), new_password.clone());
-            library.sign_in(username, new_password);
-            None
-        }))
+        let outcome = AccountOutcome::from_result(result.map(|_| None));
+        if session.signed_in() {
+            updater.sign_in();
+            library.sign_in();
+        } else {
+            library.sign_out();
+            updater.sign_out();
+        }
+        outcome
     })
     .await
 }

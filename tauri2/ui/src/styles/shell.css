@@ -45,6 +45,15 @@ main.wide{max-width:1480px}
 .account-popover-head .muted{font-size:12px}
 .menu-item{width:100%;justify-content:flex-start;background:transparent;color:var(--ink);padding:10px 12px;border-radius:9px;font-weight:500;font-size:14px}
 .menu-item:hover:not(:disabled){background:var(--hover)}
+/* "Sign out of all devices?": a centred question over a dimmed window. */
+.confirm-backdrop{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:#0b1422a6;backdrop-filter:blur(2px)}
+.confirm-dialog{width:min(420px,100%);background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:16px;padding:22px 22px 18px;box-shadow:0 20px 60px #00000040}
+.confirm-dialog h2{font-size:18px}
+.confirm-dialog p{margin:10px 0 0;font-size:14px;color:var(--muted);line-height:1.5}
+.confirm-dialog .confirm-problem{display:flex;align-items:flex-start;gap:8px;color:var(--red)}
+.confirm-problem svg{flex-shrink:0;margin-top:2px}
+.confirm-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin-top:20px}
+.confirm-actions button{padding:10px 16px;font-size:14px}
 /* Narrow windows (1366×768 laptops): the connection becomes a dot with its
 text as a tooltip, then the account button shows only the avatar. */
 .header .tabs{margin:0 auto}

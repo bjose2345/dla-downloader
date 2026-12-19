@@ -1,5 +1,7 @@
 export type NoticeCode =
   | "sign_in_rejected"
+  | "sign_in_ended"
+  | "account_refused"
   | "too_many_attempts"
   | "self_test_account_only"
   | "unreachable"
@@ -28,10 +30,26 @@ export interface AccountOutcome {
   problem: AccountProblem | null;
 }
 
+/** How far the start is with the sign-in kept on this computer. */
+export type StartingView = "reading" | "signing_in" | "unreachable" | "refused";
+
 export interface SessionView {
   revision: number;
   account: string | null;
   notice: Notice | null;
+  /** Set while the sign-in kept on this computer is being used at start. */
+  starting: StartingView | null;
+  /** The sign-in form may offer "Stay signed in for 2 weeks". */
+  canStaySignedIn: boolean;
+  /** The end of the kept sign-in, in Unix seconds, while signed in with it. */
+  signedInUntil: number | null;
+  canSignOutEverywhere: boolean;
+}
+
+/** The session after signing out of every device, or why it did not happen. */
+export interface SignOutOutcome {
+  session: SessionView;
+  problem: Notice | null;
 }
 
 export interface AppInfo {
